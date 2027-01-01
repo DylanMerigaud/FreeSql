@@ -37,7 +37,7 @@ jobs:
         run: |
           sed -i 's/ColumnsByPosition\[i\].Attribute.Name/ColumnsByPosition[i].CsName/' Providers/FreeSql.Provider.ClickHouse/Curd/ClickHouseInsert.cs
           git diff --stat -- Providers
-      - run: dotnet test FreeSql.Tests/FreeSql.Tests/FreeSql.Tests.csproj --filter "FullyQualifiedName~ClickhouseIssueTest" --logger "console;verbosity=normal"
+      - run: dotnet test FreeSql.Tests/FreeSql.Tests/FreeSql.Tests.csproj -p:PlatformTarget=x64 --filter "FullyQualifiedName~ClickhouseIssueTest" --logger "console;verbosity=normal" -- RunConfiguration.TargetPlatform=x64
   build:
     runs-on: windows-latest
     steps:
