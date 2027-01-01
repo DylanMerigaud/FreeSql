@@ -21,8 +21,13 @@ jobs:
           for i in $(seq 30); do curl -sf localhost:8123/ping && break; sleep 2; done
           curl -sS localhost:8123 -d 'CREATE DATABASE IF NOT EXISTS test_issue'
           sed -i 's/Host=192.168.1.123/Host=localhost/' FreeSql.Tests/FreeSql.Tests/ClickHouse/ClickhouseIssueTest.cs
+      - name: read the GBK test files as UTF-8 on Linux
+        run: |
+          find FreeSql.Tests/FreeSql.Tests -name '*.cs' | while read -r f; do
+            iconv -f UTF-8 -t UTF-8 "$f" >/dev/null 2>&1 || { iconv -f GB18030 -t UTF-8 "$f" > /tmp/x && cp /tmp/x "$f" && echo "$f"; }
+          done
       - name: with the patch
-        run: dotnet test FreeSql.Tests/FreeSql.Tests/FreeSql.Tests.csproj --filter "FullyQualifiedName~ClickhouseIssueTest"
+        run: dotnet test FreeSql.Tests/FreeSql.Tests/FreeSql.Tests.csproj --filter "FullyQualifiedName~ClickhouseIssueTest" --logger "console;verbosity=normal"
       - name: without the patch
         if: always()
         run: |
