@@ -1,0 +1,43 @@
+name: evidence
+on:
+  push:
+    branches: [ci/clickhouse-evidence]
+jobs:
+  clickhouse:
+    runs-on: ubuntu-latest
+    services:
+      clickhouse:
+        image: clickhouse/clickhouse-server:25.8
+        env:
+          CLICKHOUSE_SKIP_USER_SETUP: 1
+        ports: ["8123:8123"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet --version
+      - run: |
+          for i in $(seq 30); do curl -sf localhost:8123/ping && break; sleep 2; done
+          curl -sS localhost:8123 -d 'CREATE DATABASE IF NOT EXISTS test_issue'
+          sed -i 's/Host=192.168.1.123/Host=localhost/' FreeSql.Tests/FreeSql.Tests/ClickHouse/ClickhouseIssueTest.cs
+      - name: with the patch
+        run: dotnet test FreeSql.Tests/FreeSql.Tests/FreeSql.Tests.csproj --filter "FullyQualifiedName~ClickhouseIssueTest"
+      - name: without the patch
+        if: always()
+        run: |
+          sed -i 's/ColumnsByPosition\[i\].Attribute.Name/ColumnsByPosition[i].CsName/' Providers/FreeSql.Provider.ClickHouse/Curd/ClickHouseInsert.cs
+          git diff --stat
+          dotnet test FreeSql.Tests/FreeSql.Tests/FreeSql.Tests.csproj --filter "FullyQualifiedName~TestIssue2172" || echo "FAILED AS EXPECTED"
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 7.0.x
+      - run: dotnet --version
+      - run: dotnet sln FreeSql.sln remove (ls -r Examples/**/*.csproj)
+      - run: dotnet sln FreeSql.sln remove (ls -r FreeSql.Tests/**/*.csproj)
+      - run: dotnet restore .\FreeSql.sln
+      - run: dotnet build --configuration Release --no-restore .\FreeSql.sln
