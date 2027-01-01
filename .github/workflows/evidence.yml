@@ -5,6 +5,10 @@ on:
 jobs:
   clickhouse:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [patched, master]
     services:
       clickhouse:
         image: clickhouse/clickhouse-server:25.8
@@ -26,14 +30,14 @@ jobs:
           find FreeSql.Tests/FreeSql.Tests -name '*.cs' | while read -r f; do
             iconv -f UTF-8 -t UTF-8 "$f" >/dev/null 2>&1 || { iconv -f GB18030 -t UTF-8 "$f" > /tmp/x && cp /tmp/x "$f" && echo "$f"; }
           done
-      - name: with the patch
-        run: dotnet test FreeSql.Tests/FreeSql.Tests/FreeSql.Tests.csproj --filter "FullyQualifiedName~ClickhouseIssueTest" --logger "console;verbosity=normal"
-      - name: without the patch
-        if: always()
+      - name: leave out the test file that does not compile on master
+        run: rm FreeSql.Tests/FreeSql.Tests/Issues/NameConvertCulture.cs
+      - name: undo the fix
+        if: matrix.code == 'master'
         run: |
           sed -i 's/ColumnsByPosition\[i\].Attribute.Name/ColumnsByPosition[i].CsName/' Providers/FreeSql.Provider.ClickHouse/Curd/ClickHouseInsert.cs
-          git diff --stat
-          dotnet test FreeSql.Tests/FreeSql.Tests/FreeSql.Tests.csproj --filter "FullyQualifiedName~TestIssue2172" || echo "FAILED AS EXPECTED"
+          git diff --stat -- Providers
+      - run: dotnet test FreeSql.Tests/FreeSql.Tests/FreeSql.Tests.csproj --filter "FullyQualifiedName~ClickhouseIssueTest" --logger "console;verbosity=normal"
   build:
     runs-on: windows-latest
     steps:
