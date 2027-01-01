@@ -177,5 +177,55 @@ namespace FreeSql.Tests.ClickHouse
             var query = _fsql.Select<Test1814Table>().ToList();
         }
         #endregion
+
+        #region https: //github.com/dotnetcore/FreeSql/issues/2172
+
+        public class Test2172Table
+        {
+            [Column(Name = "id", IsPrimary = true)]
+            public string Id { get; set; }
+
+            [Column(Name = "task_name")]
+            public string TaskName { get; set; }
+        }
+
+        private static List<Test2172Table> NewTest2172Rows() => new List<Test2172Table>
+        {
+            new Test2172Table { Id = Guid.NewGuid().ToString(), TaskName = "task1" },
+            new Test2172Table { Id = Guid.NewGuid().ToString(), TaskName = "task2" }
+        };
+
+        private static void AssertTest2172RowsInserted(List<Test2172Table> rows)
+        {
+            var ids = rows.Select(a => a.Id).ToArray();
+            var inserted = _fsql.Select<Test2172Table>().Where(a => ids.Contains(a.Id)).ToList();
+
+            Assert.Equal(rows.Count, inserted.Count);
+            foreach (var row in rows)
+                Assert.Equal(row.TaskName, inserted.Single(a => a.Id == row.Id).TaskName);
+        }
+
+        [Fact]
+        public void TestIssue2172ExecuteAffrows()
+        {
+            _fsql.CodeFirst.SyncStructure<Test2172Table>();
+            var rows = NewTest2172Rows();
+
+            _fsql.Insert(rows).ExecuteAffrows();
+
+            AssertTest2172RowsInserted(rows);
+        }
+
+        [Fact]
+        public void TestIssue2172ExecuteClickHouseBulkCopy()
+        {
+            _fsql.CodeFirst.SyncStructure<Test2172Table>();
+            var rows = NewTest2172Rows();
+
+            _fsql.Insert(rows).ExecuteClickHouseBulkCopy();
+
+            AssertTest2172RowsInserted(rows);
+        }
+        #endregion
     }
 }
